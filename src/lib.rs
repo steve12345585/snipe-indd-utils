@@ -7,7 +7,7 @@
 //!
 //! ```no_run
 //! # fn main() -> Result<(), Box<dyn std::error::Error>> {
-//! let conversion = indd::convert_file("brochure.indd")?;
+//! let conversion = snipe_indd_utils::convert_file("brochure.indd")?;
 //! std::fs::write("brochure.idml", &conversion.idml)?;
 //! for warning in &conversion.warnings {
 //!     eprintln!("warning: {warning}");
@@ -20,8 +20,8 @@
 //!
 //! ```
 //! let bytes = vec![0u8; 4096];
-//! let err = indd::convert(&bytes, "empty.indd").unwrap_err();
-//! assert!(matches!(err, indd::Error::NotIndd));
+//! let err = snipe_indd_utils::convert(&bytes, "empty.indd").unwrap_err();
+//! assert!(matches!(err, snipe_indd_utils::Error::NotIndd));
 //! ```
 //!
 //! A conversion keeps no global or thread-local state, so documents can be

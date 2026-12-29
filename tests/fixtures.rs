@@ -5,7 +5,7 @@
 
 use std::path::{Path, PathBuf};
 
-use indd::{ByteOrder, Version, read_header};
+use snipe_indd_utils::{ByteOrder, Version, read_header};
 
 /// The fixture directory, or `None` (with a note) if it has not been fetched.
 fn fixtures() -> Option<PathBuf> {
@@ -67,7 +67,7 @@ fn rejects_non_indd_file() {
         return;
     };
     let err = read_header(root.join("opf-neddy-flyer/Neddy_Flyer_HeatherRyan.pdf")).unwrap_err();
-    assert!(matches!(err, indd::Error::NotIndd));
+    assert!(matches!(err, snipe_indd_utils::Error::NotIndd));
 }
 
 #[test]
@@ -83,7 +83,7 @@ fn fixture_containers() {
         "xmp-toolkit-bluesquare/BlueSquare.indd",
     ] {
         let bytes = std::fs::read(root.join(rel)).unwrap_or_else(|e| panic!("{rel}: {e}"));
-        let c = indd::Container::parse(&bytes).unwrap_or_else(|e| panic!("{rel}: {e}"));
+        let c = snipe_indd_utils::Container::parse(&bytes).unwrap_or_else(|e| panic!("{rel}: {e}"));
         assert!(c.contig_start() < bytes.len(), "{rel}");
         let xmp = c.xmp().unwrap().unwrap_or_else(|| panic!("{rel}: no XMP"));
         let xmp = String::from_utf8_lossy(xmp);
@@ -107,7 +107,7 @@ fn fixture_objects_read() {
         "lizdenys-minizine/indesign-minizine-template.indd",
     ] {
         let bytes = std::fs::read(root.join(rel)).unwrap_or_else(|e| panic!("{rel}: {e}"));
-        let c = indd::Container::parse(&bytes).unwrap();
+        let c = snipe_indd_utils::Container::parse(&bytes).unwrap();
         let db = c.database().unwrap_or_else(|e| panic!("{rel}: {e}"));
         let mut total = 0;
         for uid in db.uids() {
@@ -156,7 +156,7 @@ fn big_endian_fixtures_convert() {
     ] {
         let bytes = std::fs::read(root.join(rel)).unwrap_or_else(|e| panic!("{rel}: {e}"));
         let mut out = Vec::new();
-        indd::convert_into(&bytes, "test.indd", &mut out).unwrap_or_else(|e| panic!("{rel}: {e}"));
+        snipe_indd_utils::convert_into(&bytes, "test.indd", &mut out).unwrap_or_else(|e| panic!("{rel}: {e}"));
         assert_eq!(&out[..4], b"PK\x03\x04", "{rel}");
         let text = String::from_utf8_lossy(&out);
         for e in expected {
@@ -177,7 +177,7 @@ fn little_endian_fixtures_convert() {
     ] {
         let bytes = std::fs::read(root.join(rel)).unwrap_or_else(|e| panic!("{rel}: {e}"));
         let mut out = Vec::new();
-        indd::convert_into(&bytes, "test.indd", &mut out).unwrap_or_else(|e| panic!("{rel}: {e}"));
+        snipe_indd_utils::convert_into(&bytes, "test.indd", &mut out).unwrap_or_else(|e| panic!("{rel}: {e}"));
         assert_eq!(&out[..4], b"PK\x03\x04", "{rel}");
         assert_eq!(&out[30..38], b"mimetype", "{rel}: mimetype must be first");
         let text = String::from_utf8_lossy(&out);
@@ -205,7 +205,7 @@ fn linked_graphics_come_with_their_previews() {
         ),
     ] {
         let bytes = std::fs::read(root.join(rel)).unwrap_or_else(|e| panic!("{rel}: {e}"));
-        let c = indd::convert(&bytes, "test.indd").unwrap_or_else(|e| panic!("{rel}: {e}"));
+        let c = snipe_indd_utils::convert(&bytes, "test.indd").unwrap_or_else(|e| panic!("{rel}: {e}"));
         let text = String::from_utf8_lossy(&c.idml);
         assert_eq!(c.previews.len(), signatures.len(), "{rel}");
         for (p, signature) in c.previews.iter().zip(signatures) {
@@ -217,7 +217,7 @@ fn linked_graphics_come_with_their_previews() {
         }
         // The package is the same as without previews.
         let mut idml = Vec::new();
-        indd::convert_into(&bytes, "test.indd", &mut idml).unwrap();
+        snipe_indd_utils::convert_into(&bytes, "test.indd", &mut idml).unwrap();
         assert!(idml == c.idml, "{rel}: the previews changed the package");
     }
 }
@@ -232,7 +232,7 @@ fn style_kind_is_a_u16() {
     };
     let bytes = std::fs::read(root.join("scml-template/scml.indt")).unwrap();
     let mut out = Vec::new();
-    indd::convert_into(&bytes, "test.indd", &mut out).unwrap();
+    snipe_indd_utils::convert_into(&bytes, "test.indd", &mut out).unwrap();
     let text = String::from_utf8_lossy(&out);
     assert!(text.contains(r#"<CharacterStyle Self="CharacterStyle/abbr" Name="abbr" "#));
     // The u16 after the kind is the imported flag.
@@ -251,9 +251,9 @@ fn audit_accounts_for_every_object() {
         "opf-neddy-flyer/Neddy_Flyer_HeatherRyan.indd",
     ] {
         let bytes = std::fs::read(root.join(rel)).unwrap();
-        let a = indd::audit::audit(&bytes, rel).unwrap_or_else(|e| panic!("{rel}: {e}"));
+        let a = snipe_indd_utils::audit::audit(&bytes, rel).unwrap_or_else(|e| panic!("{rel}: {e}"));
         assert_eq!(a.error, None, "{rel}");
-        let c = indd::Container::parse(&bytes).unwrap();
+        let c = snipe_indd_utils::Container::parse(&bytes).unwrap();
         let db = c.database().unwrap();
         let with_data = db
             .uids()
@@ -264,7 +264,7 @@ fn audit_accounts_for_every_object() {
         // The document object is always read.
         assert!(a.classes[&Some(0xE01)].read > 0, "{rel}");
         // Auditing reports the same warnings as converting.
-        let warnings: Vec<String> = indd::convert(&bytes, rel)
+        let warnings: Vec<String> = snipe_indd_utils::convert(&bytes, rel)
             .unwrap()
             .warnings
             .iter()
@@ -293,12 +293,12 @@ fn conversions_on_several_threads_are_independent() {
     .collect();
     let one_by_one: Vec<_> = files
         .iter()
-        .map(|b| indd::convert(b, "test.indd").unwrap())
+        .map(|b| snipe_indd_utils::convert(b, "test.indd").unwrap())
         .collect();
     let parallel: Vec<_> = std::thread::scope(|s| {
         let handles: Vec<_> = files
             .iter()
-            .map(|b| s.spawn(move || indd::convert(b, "test.indd").unwrap()))
+            .map(|b| s.spawn(move || snipe_indd_utils::convert(b, "test.indd").unwrap()))
             .collect();
         handles.into_iter().map(|h| h.join().unwrap()).collect()
     });
@@ -311,6 +311,6 @@ fn conversions_on_several_threads_are_independent() {
 #[test]
 fn results_can_be_sent_between_threads() {
     fn send_sync<T: Send + Sync>() {}
-    send_sync::<indd::Conversion>();
-    send_sync::<indd::Error>();
+    send_sync::<snipe_indd_utils::Conversion>();
+    send_sync::<snipe_indd_utils::Error>();
 }

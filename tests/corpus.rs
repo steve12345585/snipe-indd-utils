@@ -5,11 +5,11 @@
 //! leave out, one per line, for example a folder still being downloaded.
 //!
 //! Some files cannot be converted, and the tests accept them: the
-//! InDesign 1.x layout ([`indd::Error::Unsupported`], `header.md`), files
-//! without an object database ([`indd::Error::NoDatabase`], `database.md`),
-//! files with an INDD name that are something else ([`indd::Error::NotIndd`])
+//! InDesign 1.x layout ([`snipe_indd_utils::Error::Unsupported`], `header.md`), files
+//! without an object database ([`snipe_indd_utils::Error::NoDatabase`], `database.md`),
+//! files with an INDD name that are something else ([`snipe_indd_utils::Error::NotIndd`])
 //! and files shorter than their header or database pages say
-//! ([`indd::Error::Truncated`], `container.md`).
+//! ([`snipe_indd_utils::Error::Truncated`], `container.md`).
 
 use std::path::{Path, PathBuf};
 
@@ -36,13 +36,13 @@ fn corpus_files(root: &Path) -> Vec<PathBuf> {
 }
 
 /// A file this crate cannot read by design (see the module comment).
-fn known_unreadable(e: &indd::Error) -> bool {
+fn known_unreadable(e: &snipe_indd_utils::Error) -> bool {
     matches!(
         e,
-        indd::Error::Unsupported(_)
-            | indd::Error::NoDatabase { .. }
-            | indd::Error::NotIndd
-            | indd::Error::Truncated { .. }
+        snipe_indd_utils::Error::Unsupported(_)
+            | snipe_indd_utils::Error::NoDatabase { .. }
+            | snipe_indd_utils::Error::NotIndd
+            | snipe_indd_utils::Error::Truncated { .. }
     )
 }
 
@@ -81,7 +81,7 @@ fn every_corpus_header_parses() {
     let failures: Vec<String> = files
         .iter()
         .filter_map(|p| {
-            indd::read_header(p)
+            snipe_indd_utils::read_header(p)
                 .err()
                 .filter(|e| !known_unreadable(e))
                 .map(|e| format!("{}: {e}", p.display()))
@@ -108,7 +108,7 @@ fn every_corpus_container_has_xmp() {
         .iter()
         .filter_map(|p| {
             let bytes = std::fs::read(p).ok()?;
-            let result = indd::Container::parse(&bytes)
+            let result = snipe_indd_utils::Container::parse(&bytes)
                 .and_then(|c| Ok((c.contig_objects().next().is_some(), c.xmp()?)));
             match result {
                 Ok((_, Some(_))) => None,
@@ -142,7 +142,7 @@ fn every_corpus_object_reads() {
     let mut failures = Vec::new();
     for p in &files {
         let bytes = std::fs::read(p).unwrap();
-        let result = indd::Container::parse(&bytes).and_then(|c| {
+        let result = snipe_indd_utils::Container::parse(&bytes).and_then(|c| {
             let db = c.database()?;
             for uid in db.uids() {
                 db.object(uid)?;
@@ -174,7 +174,7 @@ fn every_corpus_file_converts() {
     let mut failures = Vec::new();
     for p in &files {
         let bytes = std::fs::read(p).unwrap();
-        match indd::convert_into(&bytes, "test.indd", std::io::sink()) {
+        match snipe_indd_utils::convert_into(&bytes, "test.indd", std::io::sink()) {
             Err(e) if !known_unreadable(&e) => failures.push(format!("{}: {e}", p.display())),
             _ => {}
         }

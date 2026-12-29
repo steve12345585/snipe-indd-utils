@@ -84,7 +84,7 @@ fn info(paths: &[String]) -> ExitCode {
 
 fn print_info(path: &str) -> CliResult {
     let bytes = std::fs::read(path)?;
-    let c = indd::Container::parse(&bytes)?;
+    let c = snipe_indd_utils::Container::parse(&bytes)?;
     let contig = c.contig_objects().collect::<Result<Vec<_>, _>>()?;
     let xmp = c.xmp()?.map_or(0, <[u8]>::len);
     println!("{path}");
@@ -111,7 +111,7 @@ fn print_info(path: &str) -> CliResult {
 
 fn objects(path: &str) -> CliResult {
     let bytes = std::fs::read(path)?;
-    let c = indd::Container::parse(&bytes)?;
+    let c = snipe_indd_utils::Container::parse(&bytes)?;
     let db = c.database()?;
     let mut out = std::io::stdout().lock();
     for uid in db.uids() {
@@ -134,7 +134,7 @@ fn audit(path: &str, tsv: bool) -> CliResult {
     let name = std::path::Path::new(path)
         .file_name()
         .map_or_else(|| path.to_string(), |n| n.to_string_lossy().into_owned());
-    let a = indd::audit::audit(&bytes, &name)?;
+    let a = snipe_indd_utils::audit::audit(&bytes, &name)?;
     let mut out = std::io::BufWriter::new(std::io::stdout().lock());
     if tsv {
         if let Some(e) = &a.error {
@@ -248,7 +248,7 @@ fn audit(path: &str, tsv: bool) -> CliResult {
 
 fn uids(path: &str) -> CliResult {
     let bytes = std::fs::read(path)?;
-    let c = indd::Container::parse(&bytes)?;
+    let c = snipe_indd_utils::Container::parse(&bytes)?;
     let db = c.database()?;
     let mut out = std::io::BufWriter::new(std::io::stdout().lock());
     for uid in db.uids() {
@@ -260,7 +260,7 @@ fn uids(path: &str) -> CliResult {
 
 fn xmp(path: &str) -> CliResult {
     let bytes = std::fs::read(path)?;
-    let c = indd::Container::parse(&bytes)?;
+    let c = snipe_indd_utils::Container::parse(&bytes)?;
     let packet = c.xmp()?.ok_or("the file has no XMP packet")?;
     std::io::stdout().lock().write_all(packet)?;
     Ok(())
@@ -268,7 +268,7 @@ fn xmp(path: &str) -> CliResult {
 
 fn object(path: &str, uid: u32) -> CliResult {
     let bytes = std::fs::read(path)?;
-    let c = indd::Container::parse(&bytes)?;
+    let c = snipe_indd_utils::Container::parse(&bytes)?;
     let data = c
         .database()?
         .object(uid)?
@@ -288,7 +288,7 @@ fn parse_uid(s: &str) -> Result<u32, Box<dyn std::error::Error>> {
 /// Print the chunks of objects, at most `limit` bytes of each.
 fn dump(path: &str, uids: &[u32], limit: usize) -> CliResult {
     let bytes = std::fs::read(path)?;
-    let c = indd::Container::parse(&bytes)?;
+    let c = snipe_indd_utils::Container::parse(&bytes)?;
     let db = c.database()?;
     let mut out = std::io::stdout().lock();
     for &uid in uids {
@@ -333,7 +333,7 @@ fn convert(input: &str, output: &str) -> CliResult {
         .file_name()
         .map_or_else(|| input.to_string(), |n| n.to_string_lossy().into_owned());
     let file = std::io::BufWriter::new(std::fs::File::create(output)?);
-    for warning in indd::convert_into(&bytes, &name, file)? {
+    for warning in snipe_indd_utils::convert_into(&bytes, &name, file)? {
         eprintln!("warning: {warning}");
     }
     Ok(())

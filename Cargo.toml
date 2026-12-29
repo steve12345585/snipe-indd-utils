@@ -1,5 +1,5 @@
 [package]
-name = "indd"
+name = "snipe-indd-utils"
 version = "0.1.0"
 edition = "2024"
 description = "Reader for INDD files and converter to IDML"
